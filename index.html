@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>执渊 · 交易复盘</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #0a0e17;
+  --card: #111827;
+  --card2: #1a2236;
+  --border: #1e293b;
+  --text: #e2e8f0;
+  --text2: #94a3b8;
+  --accent: #3b82f6;
+  --accent2: #60a5fa;
+  --green: #22c55e;
+  --red: #ef4444;
+  --orange: #f59e0b;
+  --purple: #a78bfa;
+  --radius: 14px;
+  --radius-sm: 10px;
+}
+html { font-size: 16px; }
+body {
+  font-family: -apple-system, 'SF Pro Text', 'Helvetica Neue', 'PingFang SC', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100dvh;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+.app { max-width: 430px; margin: 0 auto; padding-bottom: 90px; }
+
+/* Top Bar */
+.topbar {
+  position: sticky; top: 0; z-index: 100;
+  background: rgba(10,14,23,0.92); backdrop-filter: blur(16px);
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.topbar-title { font-size: 1.15rem; font-weight: 700; letter-spacing: -0.02em; }
+.topbar-title span { color: var(--accent2); }
+.topbar-sub { font-size: 0.75rem; color: var(--text2); margin-top: 2px; }
+
+/* Tab Bar */
+.tabbar {
+  position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+  width: 100%; max-width: 430px;
+  background: rgba(17,24,39,0.96); backdrop-filter: blur(16px);
+  border-top: 1px solid var(--border);
+  display: flex; justify-content: space-around;
+  padding: 8px 0 20px; z-index: 100;
+}
+.tab-item {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  background: none; border: none; color: var(--text2);
+  font-size: 0.65rem; cursor: pointer; padding: 6px 14px;
+  border-radius: 8px; transition: all 0.2s;
+}
+.tab-item.active { color: var(--accent2); }
+.tab-item svg { width: 22px; height: 22px; }
+.tab-label { font-weight: 500; }
+
+/* Pages */
+.page { display: none; padding: 16px 18px; animation: fadeUp 0.3s ease; }
+.page.active { display: block; }
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Cards */
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px; margin-bottom: 14px;
+}
+.card-title {
+  font-size: 0.85rem; font-weight: 600; color: var(--text2);
+  margin-bottom: 12px; display: flex; align-items: center; gap: 6px;
+}
+.card-title svg { width: 16px; height: 16px; opacity: 0.7; }
+
+/* Stats */
+.stats-row {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+  margin-bottom: 16px;
+}
+.stat-card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); padding: 14px 12px; text-align: center;
+}
+.stat-val { font-size: 1.4rem; font-weight: 700; }
+.stat-label { font-size: 0.7rem; color: var(--text2); margin-top: 4px; }
+
+/* Trade List */
+.trade-item {
+  background: var(--card2); border-radius: var(--radius-sm);
+  padding: 14px; margin-bottom: 10px;
+  border-left: 3px solid var(--accent);
+  transition: transform 0.15s;
+}
+.trade-item:active { transform: scale(0.98); }
+.trade-item.profit { border-left-color: var(--green); }
+.trade-item.loss { border-left-color: var(--red); }
+.trade-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.trade-symbol { font-weight: 700; font-size: 1rem; }
+.trade-dir { font-size: 0.7rem; padding: 2px 8px; border-radius: 20px; font-weight: 600; }
+.trade-dir.long { background: rgba(34,197,94,0.15); color: var(--green); }
+.trade-dir.short { background: rgba(239,68,68,0.15); color: var(--red); }
+.trade-meta { display: flex; gap: 12px; font-size: 0.78rem; color: var(--text2); margin-bottom: 6px; }
+.trade-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.tag {
+  font-size: 0.68rem; padding: 2px 8px; border-radius: 20px;
+  background: rgba(59,130,246,0.12); color: var(--accent2);
+}
+.tag.trend { background: rgba(167,139,250,0.15); color: var(--purple); }
+.tag.emotion { background: rgba(245,158,11,0.15); color: var(--orange); }
+.trade-result { font-size: 0.85rem; font-weight: 600; }
+.trade-result.profit { color: var(--green); }
+.trade-result.loss { color: var(--red); }
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 12px 20px; border-radius: var(--radius-sm);
+  font-size: 0.9rem; font-weight: 600; cursor: pointer;
+  border: none; transition: all 0.2s; width: 100%;
+  font-family: inherit;
+}
+.btn:active { transform: scale(0.97); }
+.btn-primary { background: var(--accent); color: white; }
+.btn-primary:active { background: var(--accent2); }
+.btn-secondary { background: var(--card2); color: var(--text); border: 1px solid var(--border); }
+.btn-danger { background: rgba(239,68,68,0.15); color: var(--red); border: 1px solid rgba(239,68,68,0.3); }
+.btn-sm { padding: 8px 14px; font-size: 0.8rem; width: auto; }
+
+/* Form */
+.form-group { margin-bottom: 16px; }
+.form-label {
+  display: block; font-size: 0.78rem; font-weight: 600;
+  color: var(--text2); margin-bottom: 6px;
+}
+.form-input, .form-select, .form-textarea {
+  width: 100%; background: var(--card2); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); padding: 12px 14px;
+  color: var(--text); font-size: 0.9rem; outline: none;
+  transition: border-color 0.2s;
+  -webkit-appearance: none; font-family: inherit;
+}
+.form-input:focus, .form-select:focus, .form-textarea:focus {
+  border-color: var(--accent);
+}
+.form-textarea { min-height: 80px; resize: vertical; }
+.form-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%2394a3b8' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  padding-right: 36px;
+}
+
+/* Tag Selector */
+.tag-selector { display: flex; flex-wrap: wrap; gap: 8px; }
+.tag-opt {
+  padding: 6px 14px; border-radius: 20px; font-size: 0.78rem;
+  border: 1px solid var(--border); background: transparent;
+  color: var(--text2); cursor: pointer; transition: all 0.2s; user-select: none;
+}
+.tag-opt.selected { background: rgba(59,130,246,0.15); border-color: var(--accent); color: var(--accent2); }
+
+/* Rule Item */
+.rule-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px; background: var(--card2); border-radius: var(--radius-sm);
+  margin-bottom: 8px;
+}
+.rule-check {
+  width: 20px; height: 20px; border-radius: 6px;
+  border: 2px solid var(--border); display: flex; align-items: center;
+  justify-content: center; cursor: pointer; flex-shrink: 0; transition: all 0.2s;
+  flex-shrink: 0;
+}
+.rule-check.checked { background: var(--accent); border-color: var(--accent); }
+.rule-check.checked::after { content: '✓'; color: white; font-size: 0.7rem; font-weight: 700; }
+.rule-text { flex: 1; font-size: 0.85rem; }
+.rule-text.broken { color: var(--red); text-decoration: line-through; }
+
+/* AI Card */
+.ai-card {
+  background: linear-gradient(135deg, rgba(59,130,246,0.08), rgba(167,139,250,0.08));
+  border: 1px solid rgba(59,130,246,0.2);
+  border-radius: var(--radius); padding: 16px; margin-bottom: 14px;
+}
+.ai-icon { width: 28px; height: 28px; background: var(--accent); border-radius: 8px;
+  display: flex; align-items: center; justify-content: center; margin-bottom: 10px;
+  color: white; font-weight: 700; font-size: 14px;
+}
+.ai-text { font-size: 0.85rem; line-height: 1.6; color: var(--text); }
+.ai-text strong { color: var(--accent2); }
+.ai-prompt {
+  font-size: 0.78rem; color: var(--text2); margin-top: 10px;
+  padding: 10px; background: rgba(0,0,0,0.2); border-radius: 8px;
+  font-style: italic;
+}
+
+/* Bar Chart */
+.chart-placeholder {
+  height: 180px; background: var(--card2); border-radius: var(--radius-sm);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  color: var(--text2); font-size: 0.8rem; gap: 8px;
+}
+.bar-chart { display: flex; align-items: flex-end; gap: 6px; height: 140px; padding: 10px; }
+.bar {
+  flex: 1; border-radius: 4px 4px 0 0; transition: all 0.3s;
+  display: flex; align-items: flex-start; justify-content: center;
+  font-size: 0.6rem; color: white; padding-top: 4px; font-weight: 600; min-height: 0;
+}
+
+/* Empty State */
+.empty { text-align: center; padding: 40px 20px; color: var(--text2'); }
+.empty svg { width: 48px; height: 48px; opacity: 0.3; margin-bottom: 12px; }
+.empty-text { font-size: 0.9rem; }
+.empty-sub { font-size: 0.78rem; margin-top: 6px; }
+
+/* Modal */
+.modal-overlay {
+  display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+  z-index: 200; align-items: flex-end; justify-content: center;
+}
+.modal-overlay.active { display: flex; }
+.modal {
+  background: var(--card); border-radius: 20px 20px 0 0;
+  width: 100%; max-width: 430px; max-height: 90dvh;
+  overflow-y: auto; padding: 24px 18px 40px;
+  animation: slideUp 0.3s ease;
+}
+@keyframes slideUp {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+.modal-title { font-size: 1.1rem; font-weight: 700; margin-bottom: 20px; }
+
+/* Misc */
+.badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 10px; border-radius: 20px; font-size: 0.7rem; font-weight: 600;
+}
+.badge-green { background: rgba(34,197,94,0.15); color: var(--green); }
+.badge-red { background: rgba(239,68,68,0.15); color: var(--red); }
+.badge-blue { background: rgba(59,130,246,0.15); color: var(--accent2); }
+
+.section-title {
+  font-size: 1rem; font-weight: 700; margin-bottom: 14px;
+  display: flex; align-items: center; gap: 8px;
+}
+.flex-between { display: flex; justify-content: space-between; align-items: center; }
+.text-green { color: var(--green); }
+.text-red { color: var(--red); }
+.text-dim { color: var(--text2'); font-size: 0.78rem; }
+.mt-12 { margin-top: 12px; }
+.gap-10 { display: flex; flex-direction: column; gap: 10px; }
+
+::-webkit-scrollbar { width: 0; }
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+
+  <!-- Top Bar -->
+  <div class="topbar">
+    <div>
+      <div class="topbar-title">⚡ 执渊<span>·交易复盘</span></div>
+      <div class="topbar-sub" id="topbarSub">加载中...</div>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-sm btn-secondary" onclick="exportData()" style="width:auto;">导出</button>
+    </div>
+  </div>
+
+  <!-- Page: Home -->
+  <div class="page active" id="page-home">
+    <div class="stats-row" id="statsRow">
+      <div class="stat-card">
+        <div class="stat-val" id="statTotal">0</div>
+        <div class="stat-label">总交易</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val text-green" id="statWinRate">0%</div>
+        <div class="stat-label">胜率</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="statPnL">0</div>
+        <div class="stat-label">净盈亏</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+        近期交易
+      </div>
+      <div id="recentTrades"></div>
+      <div class="empty" id="emptyHome" style="display:none;">
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <div class="empty-text">还没有交易记录</div>
+        <div class="empty-sub">点击下方 + 记录第一笔交易</div>
+      </div>
+    </div>
+
+    <div class="ai-card" id="aiHomeCard">
+      <div class="ai-icon">⚡</div>
+      <div class="ai-text" id="aiHomeText">记录你的第一笔交易，AI将帮你分析模式与偏差。</div>
+    </div>
+  </div>
+
+  <!-- Page: New Trade -->
+  <div class="page" id="page-new">
+    <div class="section-title">📝 记录新交易</div>
+    <div class="card">
+      <div class="form-group">
+        <label class="form-label">标的代码 *</label>
+        <input class="form-input" id="fSymbol" placeholder="如：600519 / nvda" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">方向 *</label>
+        <div style="display:flex;gap:10px;">
+          <button class="btn btn-sm btn-secondary" style="flex:1;" onclick="setDir('long')" id="btnLong">📈 做多</button>
+          <button class="btn btn-sm btn-secondary" style="flex:1;" onclick="setDir('short')" id="btnShort">📉 做空</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">开仓价 *</label>
+        <input class="form-input" id="fEntry" type="number" step="0.01" placeholder="0.00" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">平仓价（平仓后填写）</label>
+        <input class="form-input" id="fExit" type="number" step="0.01" placeholder="0.00" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">仓位 (%)</label>
+        <input class="form-input" id="fPos" type="number" step="1" placeholder="如：30" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">开仓逻辑 *（T1规则：必填）</label>
+        <textarea class="form-textarea" id="fLogic" placeholder="触发条件 / 催化剂 / 止损位"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">标签</label>
+        <div class="tag-selector" id="tagSelector"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">规则检查</label>
+        <div id="ruleChecklist"></div>
+        <div class="text-dim mt-12">💡 每次开仓前对照检查，违反的规则请勾选</div>
+      </div>
+      <button class="btn btn-primary" onclick="saveTrade()" style="margin-top:8px;">保存交易记录</button>
+    </div>
+  </div>
+
+  <!-- Page: List -->
+  <div class="page" id="page-list">
+    <div class="flex-between" style="margin-bottom:14px;">
+      <div class="section-title" style="margin-bottom:0;">📋 全部交易</div>
+      <select class="form-select" style="width:auto;padding:6px 28px 6px 10px;font-size:0.78rem;" onchange="filterTrades(this.value)" id="filterTag">
+        <option value="">全部</option>
+        <option value="趋势单">趋势单</option>
+        <option value="短线单">短线单</option>
+        <option value="消息单">消息单</option>
+        <option value="抄底">抄底</option>
+        <option value="追涨">追涨</option>
+        <option value="未平仓">未平仓</option>
+      </select>
+    </div>
+    <div id="tradesList"></div>
+    <div class="empty" id="emptyList" style="display:none;">
+      <div class="empty-text">暂无交易记录</div>
+    </div>
+  </div>
+
+  <!-- Page: Analysis -->
+  <div class="page" id="page-analysis">
+    <div class="section-title">🧠 AI 分析</div>
+
+    <div class="ai-card">
+      <div class="ai-icon">⚡</div>
+      <div class="ai-text" id="aiAnalysisText">正在分析你的交易模式...</div>
+      <div class="ai-prompt" id="aiPrompt">提示：记录至少3笔交易后，AI分析将更加准确</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+        标签胜率对比
+      </div>
+      <div class="bar-chart" id="barChart"></div>
+      <div class="text-dim mt-12" style="text-align:center;">不同交易类型的胜率表现</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4.5c-.77-.833-2.694-.833-3.464 0L3.34 16.5c-.77.833.192 2.5 1.732 2.5z"/></svg>
+        规则执行报告
+      </div>
+      <div id="ruleReport"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
+        AI 归因分析
+      </div>
+      <div id="attributionAnalysis" style="font-size:0.85rem;line-height:1.7;"></div>
+    </div>
+  </div>
+
+  <!-- Page: Rules -->
+  <div class="page" id="page-rules">
+    <div class="flex-between" style="margin-bottom:14px;">
+      <div class="section-title" style="margin-bottom:0;">📏 我的交易原则</div>
+      <button class="btn btn-sm btn-primary" onclick="showRuleModal()">+ 新增</button>
+    </div>
+    <div id="rulesList"></div>
+    <div class="ai-card mt-12">
+      <div class="ai-icon">⚡</div>
+      <div class="ai-text">交易原则是你的"外骨骼"——把系统二的决策固化下来，减少情绪干扰。每次开仓前对照检查。</div>
+    </div>
+  </div>
+
+  <!-- Trade Detail Modal -->
+  <div class="modal-overlay" id="tradeDetailModal">
+    <div class="modal">
+      <div class="modal-title">交易详情</div>
+      <div id="tradeDetailContent"></div>
+      <button class="btn btn-secondary mt-12" onclick="closeModal('tradeDetailModal')">关闭</button>
+    </div>
+  </div>
+
+  <!-- Rule Add Modal -->
+  <div class="modal-overlay" id="ruleModal">
+    <div class="modal">
+      <div class="modal-title">新增交易原则</div>
+      <div class="form-group">
+        <label class="form-label">原则描述 *</label>
+        <input class="form-input" id="newRuleText" placeholder="如：不追涨、缩量不操作" />
+      </div>
+      <div style="display:flex;gap:10px;margin-top:16px;">
+        <button class="btn btn-secondary" style="flex:1;" onclick="closeModal('ruleModal')">取消</button>
+        <button class="btn btn-primary" style="flex:1;" onclick="addRule()">保存</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Tab Bar -->
+<div class="tabbar">
+  <button class="tab-item active" onclick="switchTab('home',this)">
+    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-4 0a1 1 0 01-1-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 01-1 1m-4 0h4"/></svg>
+    <span class="tab-label">首页</span>
+  </button>
+  <button class="tab-item" onclick="switchTab('new',this)">
+    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M12 4v16m8-8H4"/></svg>
+    <span class="tab-label">记录</span>
+  </button>
+  <button class="tab-item" onclick="switchTab('list',this)">
+    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+    <span class="tab-label">列表</span>
+  </button>
+  <button class="tab-item" onclick="switchTab('analysis',this)">
+    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+    <span class="tab-label">分析</span>
+  </button>
+  <button class="tab-item" onclick="switchTab('rules',this)">
+    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+    <span class="tab-label">原则</span>
+  </button>
+</div>
+
+<script>
+// ===================== Data Layer =====================
+const STORAGE_KEY = 'trade_journal_data';
+const ALL_TAGS = ['趋势单','短线单','消息单','抄底','追涨','突破','回调','财报','宏观','情绪驱动','系统交易'];
+
+function loadData() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || defaultData(); }
+  catch(e) { return defaultData(); }
+}
+function saveData(data) { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+function defaultData() {
+  return {
+    trades: [],
+    rules: [
+      { id: 1, text: '开仓前必须写清逻辑（触发/催化剂/止损位）', createdAt: Date.now() },
+      { id: 2, text: '不加成本驱动仓', createdAt: Date.now() },
+      { id: 3, text: '缩量不追高', createdAt: Date.now() },
+      { id: 4, text: '单笔风险不超过本金2%', createdAt: Date.now() },
+    ],
+    nextId: 1,
+    nextRuleId: 5,
+  };
+}
+let data = loadData();
+
+// ===================== Navigation =====================
+function switchTab(page, el) {
+  document.querySelectorAll('.page').forEach(function(p) { p.classList.remove('active'); });
+  document.querySelectorAll('.tab-item').forEach(function(t) { t.classList.remove('active'); });
+  var pageEl = document.getElementById('page-' + page);
+  if (pageEl) pageEl.classList.add('active');
+  if (el) el.classList.add('active');
+  if (page === 'home') renderHome();
+  if (page === 'list') renderList();
+  if (page === 'analysis') renderAnalysis();
+  if (page === 'rules') renderRules();
+  if (page === 'new') renderNewTrade();
+}
+
+// ===================== Home =====================
+function renderHome() {
+  var trades = data.trades;
+  var totalEl = document.getElementById('statTotal');
+  if (totalEl) totalEl.textContent = trades.length;
+
+  var closed = trades.filter(function(t) { return t.exit; });
+  var wins = closed.filter(function(t) { return calcPnLPercent(t) > 0; }).length;
+  var winRateEl = document.getElementById('statWinRate');
+  if (winRateEl) winRateEl.textContent = closed.length ? Math.round(wins / closed.length * 100) + '%' : '0%';
+
+  var totalPnL = closed.reduce(function(s, t) { return s + calcPnL(t); }, 0);
+  var pnlEl = document.getElementById('statPnL');
+  if (pnlEl) {
+    pnlEl.textContent = (totalPnL >= 0 ? '+' : '') + totalPnL.toFixed(2);
+    pnlEl.className = 'stat-val ' + (totalPnL >= 0 ? 'text-green' : 'text-red');
+  }
+
+  var container = document.getElementById('recentTrades');
+  var empty = document.getElementById('emptyHome');
+  if (!container) return;
+  if (trades.length === 0) {
+    container.innerHTML = '';
+    if (empty) empty.style.display = 'block';
+    return;
+  }
+  if (empty) empty.style.display = 'none';
+  var recent = trades.slice(-5).reverse();
+  container.innerHTML = recent.map(function(t) { return tradeItemHTML(t); }).join('');
+
+  if (trades.length >= 3) {
+    var analysis = generateAIAnalysis(trades);
+    var aiText = document.getElementById('aiHomeText');
+    if (aiText) aiText.innerHTML = analysis.summary;
+  } else {
+    var aiText2 = document.getElementById('aiHomeText');
+    if (aiText2) aiText2.textContent = '已记录 ' + trades.length + ' 笔交易，记录至少3笔后AI将开始分析你的交易模式。';
+  }
+  var sub = document.getElementById('topbarSub');
+  if (sub) sub.textContent = trades.length + ' 笔交易 · ' + (closed.length ? wins + ' 胜 ' + (closed.length - wins) + ' 负' : '进行中');
+}
+
+function calcPnL(t) {
+  if (!t.entry || !t.exit) return 0;
+  var diff = t.dir === 'long' ? (t.exit - t.entry) : (t.entry - t.exit);
+  var pos = (t.position || 100) / 100;
+  return diff * pos * t.entry;
+}
+function calcPnLPercent(t) {
+  if (!t.entry || !t.exit) return null;
+  return t.dir === 'long' ? ((t.exit - t.entry) / t.entry * 100) : ((t.entry - t.exit) / t.entry * 100);
+}
+
+function tradeItemHTML(t) {
+  var pct = calcPnLPercent(t);
+  var isProfit = pct !== null && pct >= 0;
+  var cls = !t.exit ? '' : (isProfit ? 'profit' : 'loss');
+  var tagsHtml = (t.tags || []).map(function(tag) {
+    return '<span class="tag ' + (tag === '趋势单' ? 'trend' : '') + '">' + esc(tag) + '</span>';
+  }).join('');
+  var resultHtml = pct !== null
+    ? '<div class="trade-result ' + (isProfit ? 'profit' : 'loss') + '">' + (isProfit ? '+' : '') + pct.toFixed(2) + '%</div>'
+    : '<div class="text-dim">持仓中</div>';
+  return '<div class="trade-item ' + cls + '" onclick="showTradeDetail(' + t.id + ')" style="cursor:pointer;">'
+    + '<div class="trade-header">'
+    + '<span class="trade-symbol">' + esc(t.symbol) + '</span>'
+    + '<span class="trade-dir ' + t.dir + '">' + (t.dir === 'long' ? '做多' : '做空') + '</span>'
+    + '</div>'
+    + '<div class="trade-meta">'
+    + '<span>开仓 ' + (t.entry || '--') + '</span>'
+    + '<span>平仓 ' + (t.exit || '持仓中') + '</span>'
+    + '</div>'
+    + '<div class="trade-tags">' + tagsHtml + '</div>'
+    + resultHtml
+    + '</div>';
+}
+
+// ===================== New Trade =====================
+var selectedDir = 'long';
+var selectedTags = [];
+var checkedRules = {};
+
+function renderNewTrade() {
+  selectedDir = 'long';
+  selectedTags = [];
+  checkedRules = {};
+  var fSymbol = document.getElementById('fSymbol');
+  var fEntry = document.getElementById('fEntry');
+  var fExit = document.getElementById('fExit');
+  var fPos = document.getElementById('fPos');
+  var fLogic = document.getElementById('fLogic');
+  if (fSymbol) fSymbol.value = '';
+  if (fEntry) fEntry.value = '';
+  if (fExit) fExit.value = '';
+  if (fPos) fPos.value = '';
+  if (fLogic) fLogic.value = '';
+  updateDirButtons();
+  renderTagSelector();
+  renderRuleChecklist();
+}
+
+function setDir(d) {
+  selectedDir = d;
+  updateDirButtons();
+}
+function updateDirButtons() {
+  var bl = document.getElementById('btnLong');
+  var bs = document.getElementById('btnShort');
+  if (bl) bl.className = 'btn btn-sm ' + (selectedDir === 'long' ? 'btn-primary' : 'btn-secondary');
+  if (bs) bs.className = 'btn btn-sm ' + (selectedDir === 'short' ? 'btn-primary' : 'btn-secondary');
+}
+
+function renderTagSelector() {
+  var el = document.getElementById('tagSelector');
+  if (!el) return;
+  el.innerHTML = ALL_TAGS.map(function(t) {
+    return '<span class="tag-opt ' + (selectedTags.indexOf(t) >= 0 ? 'selected' : '') + '" onclick="toggleTag(\'' + t + '\')">' + t + '</span>';
+  }).join('');
+}
+function toggleTag(t) {
+  if (selectedTags.indexOf(t) >= 0) {
+    selectedTags = selectedTags.filter(function(x) { return x !== t; });
+  } else {
+    selectedTags.push(t);
+  }
+  renderTagSelector();
+}
+
+function renderRuleChecklist() {
+  var el = document.getElementById('ruleChecklist');
+  if (!el) return;
+  el.innerHTML = data.rules.map(function(r) {
+    return '<div class="rule-item">'
+      + '<div class="rule-check ' + (checkedRules[r.id] ? 'checked' : '') + '" onclick="toggleRule(' + r.id + ')"></div>'
+      + '<div class="rule-text">' + esc(r.text) + '</div>'
+      + '</div>';
+  }).join('');
+}
+function toggleRule(id) {
+  checkedRules[id] = !checkedRules[id];
+  renderRuleChecklist();
+}
+
+function saveTrade() {
+  var symbolEl = document.getElementById('fSymbol');
+  var entryEl = document.getElementById('fEntry');
+  var exitEl = document.getElementById('fExit');
+  var posEl = document.getElementById('fPos');
+  var logicEl = document.getElementById('fLogic');
+  var symbol = symbolEl ? symbolEl.value.trim() : '';
+  var entry = entryEl ? parseFloat(entryEl.value) : NaN;
+  var exit = exitEl && exitEl.value ? parseFloat(exitEl.value) : null;
+  var pos = posEl ? parseInt(posEl.value) || 0 : 0;
+  var logic = logicEl ? logicEl.value.trim() : '';
+
+  if (!symbol) return alert('请填写标的代码');
+  if (!entry || isNaN(entry)) return alert('请填写有效的开仓价');
+  if (!logic) return alert('请填写开仓逻辑（T1规则：必填）');
+
+  var trade = {
+    id: data.nextId++,
+    symbol: symbol,
+    dir: selectedDir,
+    entry: entry,
+    exit: exit,
+    position: pos,
+    logic: logic,
+    tags: selectedTags.slice(),
+    rules: {},
+    createdAt: Date.now(),
+    reflection: '',
+  };
+  // Save rule check state
+  data.rules.forEach(function(r) {
+    trade.rules[r.id] = !!checkedRules[r.id];
+  });
+  data.trades.push(trade);
+  saveData(data);
+  // Go to home tab
+  var homeBtn = document.querySelector('.tab-item');
+  switchTab('home', homeBtn);
+}
+
+// ===================== Trade Detail =====================
+function showTradeDetail(id) {
+  var t = data.trades.find(function(x) { return x.id === id; });
+  if (!t) return;
+  var pct = calcPnLPercent(t);
+  var content = document.getElementById('tradeDetailContent');
+  if (!content) return;
+
+  var pctHtml = '';
+  if (pct !== null) {
+    pctHtml = '<div class="' + (pct >= 0 ? 'text-green' : 'text-red') + '" style="font-size:1.1rem;font-weight:700;">' + (pct >= 0 ? '+' : '') + pct.toFixed(2) + '%</div>';
+  }
+
+  content.innerHTML =
+    '<div class="card" style="margin-bottom:14px;">'
+    + '<div class="trade-header">'
+    + '<span class="trade-symbol" style="font-size:1.2rem;">' + esc(t.symbol) + '</span>'
+    + '<span class="trade-dir ' + t.dir + '">' + (t.dir === 'long' ? '做多' : '做空') + '</span>'
+    + '</div>'
+    + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0;">'
+    + '<div><div class="text-dim">开仓价</div><div style="font-weight:600;">' + t.entry + '</div></div>'
+    + '<div><div class="text-dim">平仓价</div><div style="font-weight:600;">' + (t.exit || '持仓中') + '</div></div>'
+    + '</div>'
+    + pctHtml
+    + '</div>'
+    + '<div class="card">'
+    + '<div class="card-title">开仓逻辑</div>'
+    + '<div style="font-size:0.85rem;line-height:1.6;">' + esc(t.logic) + '</div>'
+    + '</div>'
+    + '<div class="card">'
+    + '<div class="card-title">复盘反思</div>'
+    + '<textarea class="form-textarea" id="reflectionInput" placeholder="这次交易做得好的地方？偏差在哪里？学到了什么？" style="margin-bottom:10px;">' + (t.reflection || '') + '</textarea>'
+    + '<button class="btn btn-primary btn-sm" onclick="saveReflection(' + t.id + ')">保存复盘</button>'
+    + '</div>';
+
+  var modal = document.getElementById('tradeDetailModal');
+  if (modal) modal.classList.add('active');
+}
+function saveReflection(id) {
+  var t = data.trades.find(function(x) { return x.id === id; });
+  if (!t) return;
+  var input = document.getElementById('reflectionInput');
+  if (input) t.reflection = input.value;
+  saveData(data);
+  closeModal('tradeDetailModal');
+  renderHome();
+}
+function closeModal(id) {
+  var el = document.getElementById(id);
+  if (el) el.classList.remove('active');
+}
+
+// ===================== List =====================
+function renderList(filter) {
+  var trades = data.trades.slice().reverse();
+  if (filter) {
+    if (filter === '未平仓') trades = trades.filter(function(t) { return !t.exit; });
+    else trades = trades.filter(function(t) { return (t.tags || []).indexOf(filter) >= 0; });
+  }
+  var container = document.getElementById('tradesList');
+  var empty = document.getElementById('emptyList');
+  if (!container) return;
+  if (trades.length === 0) {
+    container.innerHTML = '';
+    if (empty) empty.style.display = 'block';
+    return;
+  }
+  if (empty) empty.style.display = 'none';
+  container.innerHTML = trades.map(function(t) { return tradeItemHTML(t); }).join('');
+}
+function filterTrades(v) { renderList(v); }
+
+// ===================== Analysis =====================
+function renderAnalysis() {
+  var trades = data.trades;
+  var closed = trades.filter(function(t) { return t.exit; });
+
+  // Bar chart: win rate by tag
+  var tagStats = {};
+  ALL_TAGS.forEach(function(t) { tagStats[t] = { total: 0, wins: 0 }; });
+  closed.forEach(function(t) {
+    var won = calcPnLPercent(t) > 0;
+    (t.tags || []).forEach(function(tag) {
+      if (!tagStats[tag]) tagStats[tag] = { total: 0, wins: 0 };
+      tagStats[tag].total++;
+      if (won) tagStats[tag].wins++;
+    });
+  });
+
+  var barColors = ['#3b82f6','#a78bfa','#22c55e','#f59e0b','#ef4444','#06b6d4','#f97316','#8b5cf6'];
+  var barHtml = ALL_TAGS.filter(function(t) { return tagStats[t].total > 0; }).map(function(t, i) {
+    var wr = tagStats[t].total ? Math.round(tagStats[t].wins / tagStats[t].total * 100) : 0;
+    var height = Math.max(wr * 1.2 + 10, 18);
+    return '<div class="bar" style="height:' + height + 'px;background:' + barColors[i % barColors.length] + ';" title="' + t + ': ' + wr + '%">' + wr + '%</div>';
+  }).join('');
+  var barChart = document.getElementById('barChart');
+  if (barChart) barChart.innerHTML = barHtml || '<div style="color:var(--text2);text-align:center;width:100%;padding:20px;">记录更多交易后显示标签胜率对比</div>';
+
+  // Rule report
+  var rr = document.getElementById('ruleReport');
+  if (rr) {
+    if (trades.length === 0) {
+      rr.innerHTML = '<div class="text-dim">暂无数据</div>';
+    } else {
+      rr.innerHTML = data.rules.map(function(r) {
+        var brokenCount = 0;
+        data.trades.forEach(function(t) {
+          if (t.rules && t.rules[r.id] === false) brokenCount++;
+        });
+        return '<div class="rule-item">'
+          + '<div style="flex:1;font-size:0.85rem;">' + esc(r.text) + '</div>'
+          + (brokenCount ? '<span class="badge badge-red">违反 ' + brokenCount + ' 次</span>' : '<span class="badge badge-green">未违反 ✓</span>')
+          + '</div>';
+      }).join('');
+    }
+  }
+
+  // AI Analysis
+  var analysis = generateAIAnalysis(trades);
+  var aiText = document.getElementById('aiAnalysisText');
+  var attrEl = document.getElementById('attributionAnalysis');
+  if (aiText) aiText.innerHTML = analysis.summary;
+  if (attrEl) attrEl.innerHTML = analysis.attribution;
+}
+
+function generateAIAnalysis(trades) {
+  if (trades.length < 2) {
+    return {
+      summary: '交易记录不足，AI需要至少2笔交易才能开始识别模式。请继续记录。',
+      attribution: '<div class="text-dim">至少记录3笔交易后，将自动生成归因分析。</div>'
+    };
+  }
+  var closed = trades.filter(function(t) { return t.exit; });
+  var wins = closed.filter(function(t) { return calcPnLPercent(t) > 0; }).length;
+  var winRate = closed.length ? Math.round(wins / closed.length * 100) : 0;
+
+  // Tag analysis
+  var tagWins = {};
+  ALL_TAGS.forEach(function(t) { tagWins[t] = { w: 0, t: 0 }; });
+  closed.forEach(function(t) {
+    var won = calcPnLPercent(t) > 0;
+    (t.tags || []).forEach(function(tag) {
+      tagWins[tag].t++;
+      if (won) tagWins[tag].w++;
+    });
+  });
+
+  var bestTag = null, worstTag = null, bestRate = 0, worstRate = 100;
+  Object.keys(tagWins).forEach(function(tag) {
+    var s = tagWins[tag];
+    if (s.t >= 2) {
+      var r = Math.round(s.w / s.t * 100);
+      if (r > bestRate) { bestRate = r; bestTag = tag; }
+      if (r < worstRate) { worstRate = r; worstTag = tag; }
+    }
+  });
+
+  var summary = '<strong>当前胜率 ' + winRate + '%</strong>（基于 ' + closed.length + ' 笔已平仓交易）。';
+  if (bestTag) summary += ' 你在<strong>' + bestTag + '</strong>类交易中表现最好（胜率 ' + bestRate + '%），建议加大这类交易的权重。';
+  if (worstTag) summary += ' <strong>' + worstTag + '</strong>类交易胜率仅 ' + worstRate + '%，建议回顾这类交易的逻辑并考虑减仓或暂停。';
+
+  var attr = '';
+  var emotions = trades.filter(function(t) { return (t.tags || []).indexOf('情绪驱动') >= 0; });
+  if (emotions.length >= 2) {
+    attr += '<div style="margin-bottom:10px;">🚨 <strong>情绪驱动交易警告</strong>：你已有 ' + emotions.length + ' 笔标记为"情绪驱动"的交易，这类交易的亏损比例较高。<strong>建议严格执行T1规则——开仓前必须书面逻辑。</strong></div>';
+  }
+  if (bestTag) {
+    attr += '<div style="margin-bottom:10px;">✅ <strong>优势识别</strong>：你在「' + bestTag + '」类型交易中胜率最高。思考一下：这类交易有什么共同特征？能否把特征固化成规则？</div>';
+  }
+  attr += '<div>💡 <strong>下一步建议</strong>：继续记录交易，满10笔后AI将生成更详细的模式识别报告。重点检查你经常违反的Rules，那是你亏损的主要来源。</div>';
+
+  return { summary: summary, attribution: attr };
+}
+
+// ===================== Rules =====================
+function renderRules() {
+  var container = document.getElementById('rulesList');
+  if (!container) return;
+  container.innerHTML = data.rules.map(function(r) {
+    return '<div class="rule-item">'
+      + '<div class="rule-text" style="flex:1;">' + esc(r.text) + '</div>'
+      + '<button class="btn btn-danger btn-sm" style="width:auto;" onclick="deleteRule(' + r.id + ')">删除</button>'
+      + '</div>';
+  }).join('');
+}
+function showRuleModal() {
+  var modal = document.getElementById('ruleModal');
+  if (modal) modal.classList.add('active');
+}
+function addRule() {
+  var input = document.getElementById('newRuleText');
+  if (!input) return;
+  var text = input.value.trim();
+  if (!text) return alert('请填写原则描述');
+  data.rules.push({ id: data.nextRuleId++, text: text, createdAt: Date.now() });
+  saveData(data);
+  closeModal('ruleModal');
+  renderRules();
+  input.value = '';
+}
+function deleteRule(id) {
+  data.rules = data.rules.filter(function(r) { return r.id !== id; });
+  saveData(data);
+  renderRules();
+}
+
+// ===================== Export =====================
+function exportData() {
+  var json = JSON.stringify(data, null, 2);
+  var blob = new Blob([json], { type: 'application/json' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'trade-journal-backup-' + new Date().toISOString().slice(0,10) + '.json';
+  a.click();
+}
+
+// ===================== Utils =====================
+function esc(s) {
+  if (!s) return '';
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+// ===================== Init =====================
+renderHome();
+</script>
+</body>
+</html>
