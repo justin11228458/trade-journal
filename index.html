@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>执渊 · 交易复盘</title>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
@@ -120,6 +121,7 @@ body {
 }
 .tag.trend { background: rgba(167,139,250,0.15); color: var(--purple); }
 .tag.emotion { background: rgba(245,158,11,0.15); color: var(--orange); }
+.tag.custom { background: rgba(34,197,94,0.12); color: var(--green); }
 .trade-result { font-size: 0.85rem; font-weight: 600; }
 .trade-result.profit { color: var(--green); }
 .trade-result.loss { color: var(--red); }
@@ -171,6 +173,37 @@ body {
   color: var(--text2); cursor: pointer; transition: all 0.2s; user-select: none;
 }
 .tag-opt.selected { background: rgba(59,130,246,0.15); border-color: var(--accent); color: var(--accent2); }
+.tag-opt.custom-tag { border-color: rgba(34,197,94,0.3); }
+.tag-opt.custom-tag.selected { background: rgba(34,197,94,0.15); border-color: var(--green); color: var(--green); }
+
+/* Image Upload Area */
+.upload-area {
+  border: 2px dashed var(--border); border-radius: var(--radius-sm);
+  padding: 24px 16px; text-align: center; cursor: pointer;
+  transition: all 0.2s; position: relative; overflow: hidden;
+}
+.upload-area:hover, .upload-area.dragover { border-color: var(--accent); background: rgba(59,130,246,0.05); }
+.upload-area.has-image { padding: 12px; }
+.upload-icon { font-size: 2rem; margin-bottom: 8px; opacity: 0.5; }
+.upload-text { font-size: 0.82rem; color: var(--text2); }
+.upload-hint { font-size: 0.7rem; color: var(--text2); margin-top: 4px; opacity: 0.6; }
+.upload-preview {
+  max-width: 100%; max-height: 200px; border-radius: 8px;
+  object-fit: contain; display: none; margin: 0 auto;
+}
+.upload-preview.visible { display: block; }
+.ocr-status {
+  margin-top: 10px; padding: 10px; border-radius: 8px;
+  font-size: 0.8rem; display: none; text-align: left;
+}
+.ocr-status.processing { display: block; background: rgba(59,130,246,0.08); color: var(--accent2); border: 1px solid rgba(59,130,246,0.2); }
+.ocr-status.done { display: block; background: rgba(34,197,94,0.08); color: var(--green); border: 1px solid rgba(34,197,94,0.2); }
+.ocr-status.error { display: block; background: rgba(239,68,68,0.08); color: var(--red); border: 1px solid rgba(239,68,68,0.2); }
+.ocr-result-item { display: flex; align-items: center; gap: 8px; margin-top: 6px; padding: 6px 10px; background: rgba(0,0,0,0.2); border-radius: 6px; }
+.ocr-result-label { font-size: 0.72rem; color: var(--text2); min-width: 52px; }
+.ocr-result-value { font-size: 0.85rem; font-weight: 600; }
+.ocr-spinner { animation: spin 1s linear infinite; display: inline-block; margin-right: 6px; }
+@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
 /* Rule Item */
 .rule-item {
@@ -185,9 +218,23 @@ body {
   flex-shrink: 0;
 }
 .rule-check.checked { background: var(--accent); border-color: var(--accent); }
-.rule-check.checked::after { content: '✓'; color: white; font-size: 0.7rem; font-weight: 700; }
+.rule-check.checked::after { content: '\2713'; color: white; font-size: 0.7rem; font-weight: 700; }
 .rule-text { flex: 1; font-size: 0.85rem; }
 .rule-text.broken { color: var(--red); text-decoration: line-through; }
+
+/* Tag Management (in Rules page) */
+.tag-mgr-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px; background: var(--card2); border-radius: var(--radius-sm);
+  margin-bottom: 6px;
+}
+.tag-mgr-name {
+  flex: 1; font-size: 0.85rem; color: var(--green);
+}
+.tag-badge-custom {
+  font-size: 0.65rem; padding: 2px 8px; border-radius: 10px;
+  background: rgba(34,197,94,0.12); color: var(--green);
+}
 
 /* AI Card */
 .ai-card {
@@ -221,7 +268,7 @@ body {
 }
 
 /* Empty State */
-.empty { text-align: center; padding: 40px 20px; color: var(--text2'); }
+.empty { text-align: center; padding: 40px 20px; color: var(--text2); }
 .empty svg { width: 48px; height: 48px; opacity: 0.3; margin-bottom: 12px; }
 .empty-text { font-size: 0.9rem; }
 .empty-sub { font-size: 0.78rem; margin-top: 6px; }
@@ -260,7 +307,7 @@ body {
 .flex-between { display: flex; justify-content: space-between; align-items: center; }
 .text-green { color: var(--green); }
 .text-red { color: var(--red); }
-.text-dim { color: var(--text2'); font-size: 0.78rem; }
+.text-dim { color: var(--text2); font-size: 0.78rem; }
 .mt-12 { margin-top: 12px; }
 .gap-10 { display: flex; flex-direction: column; gap: 10px; }
 
@@ -321,6 +368,23 @@ body {
   <!-- Page: New Trade -->
   <div class="page" id="page-new">
     <div class="section-title">📝 记录新交易</div>
+
+    <!-- Image Upload Section -->
+    <div class="card">
+      <div class="card-title">
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+        📷 上传委托截图（自动识别）
+      </div>
+      <div class="upload-area" id="uploadArea" onclick="document.getElementById('imageInput').click()">
+        <input type="file" id="imageInput" accept="image/*" capture="environment" style="display:none;" onchange="handleImageUpload(event)">
+        <div class="upload-icon" id="uploadIcon">📸</div>
+        <div class="upload-text" id="uploadText">点击或拖拽上传截图</div>
+        <div class="upload-hint">支持同花顺 / 东方财富 / 雪球等App截图</div>
+        <img class="upload-preview" id="uploadPreview" alt="">
+      </div>
+      <div class="ocr-status" id="ocrStatus"></div>
+    </div>
+
     <div class="card">
       <div class="form-group">
         <label class="form-label">标的代码 *</label>
@@ -368,11 +432,6 @@ body {
       <div class="section-title" style="margin-bottom:0;">📋 全部交易</div>
       <select class="form-select" style="width:auto;padding:6px 28px 6px 10px;font-size:0.78rem;" onchange="filterTrades(this.value)" id="filterTag">
         <option value="">全部</option>
-        <option value="趋势单">趋势单</option>
-        <option value="短线单">短线单</option>
-        <option value="消息单">消息单</option>
-        <option value="抄底">抄底</option>
-        <option value="追涨">追涨</option>
         <option value="未平仓">未平仓</option>
       </select>
     </div>
@@ -420,6 +479,16 @@ body {
 
   <!-- Page: Rules -->
   <div class="page" id="page-rules">
+
+    <!-- Tag Management Section -->
+    <div class="flex-between" style="margin-bottom:14px;">
+      <div class="section-title" style="margin-bottom:0;">🏷️ 自定义标签</div>
+      <button class="btn btn-sm btn-primary" onclick="showTagModal()">+ 新增标签</button>
+    </div>
+    <div id="tagsManager"></div>
+    <div class="text-dim" style="margin-bottom:20px;font-size:0.75rem;">💡 系统内置了常用交易标签，你可以在这里添加自己的个性化标签</div>
+
+    <!-- Rules Section -->
     <div class="flex-between" style="margin-bottom:14px;">
       <div class="section-title" style="margin-bottom:0;">📏 我的交易原则</div>
       <button class="btn btn-sm btn-primary" onclick="showRuleModal()">+ 新增</button>
@@ -455,6 +524,22 @@ body {
     </div>
   </div>
 
+  <!-- Tag Add Modal -->
+  <div class="modal-overlay" id="tagModal">
+    <div class="modal">
+      <div class="modal-title">新增自定义标签</div>
+      <div class="form-group">
+        <label class="form-label">标签名称 *</label>
+        <input class="form-input" id="newTagName" placeholder="如：打板、T+0、日内波段" maxlength="10" />
+      </div>
+      <div class="text-dim" style="font-size:0.75rem;margin-bottom:12px;">最多10个字，建议简短好记</div>
+      <div style="display:flex;gap:10px;">
+        <button class="btn btn-secondary" style="flex:1;" onclick="closeModal('tagModal')">取消</button>
+        <button class="btn btn-primary" style="flex:1;" onclick="addCustomTag()">保存</button>
+      </div>
+    </div>
+  </div>
+
 </div>
 
 <!-- Tab Bar -->
@@ -483,8 +568,8 @@ body {
 
 <script>
 // ===================== Data Layer =====================
-const STORAGE_KEY = 'trade_journal_data';
-const ALL_TAGS = ['趋势单','短线单','消息单','抄底','追涨','突破','回调','财报','宏观','情绪驱动','系统交易'];
+var STORAGE_KEY = 'trade_journal_data';
+var DEFAULT_TAGS = ['趋势单','短线单','消息单','抄底','追涨','突破','回调','财报','宏观','情绪驱动','系统交易'];
 
 function loadData() {
   try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || defaultData(); }
@@ -494,6 +579,7 @@ function saveData(data) { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)
 function defaultData() {
   return {
     trades: [],
+    customTags: [],
     rules: [
       { id: 1, text: '开仓前必须写清逻辑（触发/催化剂/止损位）', createdAt: Date.now() },
       { id: 2, text: '不加成本驱动仓', createdAt: Date.now() },
@@ -504,7 +590,12 @@ function defaultData() {
     nextRuleId: 5,
   };
 }
-let data = loadData();
+var data = loadData();
+
+// Get all tags (default + custom)
+function getAllTags() {
+  return DEFAULT_TAGS.concat(data.customTags || []);
+}
 
 // ===================== Navigation =====================
 function switchTab(page, el) {
@@ -573,12 +664,17 @@ function calcPnLPercent(t) {
   return t.dir === 'long' ? ((t.exit - t.entry) / t.entry * 100) : ((t.entry - t.exit) / t.entry * 100);
 }
 
+function isCustomTag(tagName) {
+  return (data.customTags || []).indexOf(tagName) >= 0;
+}
+
 function tradeItemHTML(t) {
   var pct = calcPnLPercent(t);
   var isProfit = pct !== null && pct >= 0;
   var cls = !t.exit ? '' : (isProfit ? 'profit' : 'loss');
   var tagsHtml = (t.tags || []).map(function(tag) {
-    return '<span class="tag ' + (tag === '趋势单' ? 'trend' : '') + '">' + esc(tag) + '</span>';
+    var tagClass = isCustomTag(tag) ? 'custom' : (tag === '趋势单' ? 'trend' : (tag === '情绪驱动' ? 'emotion' : ''));
+    return '<span class="tag ' + tagClass + '">' + esc(tag) + '</span>';
   }).join('');
   var resultHtml = pct !== null
     ? '<div class="trade-result ' + (isProfit ? 'profit' : 'loss') + '">' + (isProfit ? '+' : '') + pct.toFixed(2) + '%</div>'
@@ -616,6 +712,7 @@ function renderNewTrade() {
   if (fExit) fExit.value = '';
   if (fPos) fPos.value = '';
   if (fLogic) fLogic.value = '';
+  resetUploadArea();
   updateDirButtons();
   renderTagSelector();
   renderRuleChecklist();
@@ -635,8 +732,12 @@ function updateDirButtons() {
 function renderTagSelector() {
   var el = document.getElementById('tagSelector');
   if (!el) return;
-  el.innerHTML = ALL_TAGS.map(function(t) {
-    return '<span class="tag-opt ' + (selectedTags.indexOf(t) >= 0 ? 'selected' : '') + '" onclick="toggleTag(\'' + t + '\')">' + t + '</span>';
+  var tags = getAllTags();
+  el.innerHTML = tags.map(function(t) {
+    var isCustom = isCustomTag(t);
+    var customClass = isCustom ? ' custom-tag' : '';
+    var selClass = selectedTags.indexOf(t) >= 0 ? 'selected' : '';
+    return '<span class="tag-opt' + customClass + ' ' + selClass + '" onclick="toggleTag(\'' + escapeJS(t) + '\')">' + esc(t) + '</span>';
   }).join('');
 }
 function toggleTag(t) {
@@ -702,6 +803,165 @@ function saveTrade() {
   var homeBtn = document.querySelector('.tab-item');
   switchTab('home', homeBtn);
 }
+
+// ===================== Image Upload & OCR =====================
+function handleImageUpload(event) {
+  var file = event.target.files[0];
+  if (!file) return;
+
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    showPreview(e.target.result);
+    runOCR(file);
+  };
+  reader.readAsDataURL(file);
+}
+
+function showPreview(src) {
+  var preview = document.getElementById('uploadPreview');
+  var icon = document.getElementById('uploadIcon');
+  var text = document.getElementById('uploadText');
+  var hint = document.querySelector('.upload-hint');
+  var area = document.getElementById('uploadArea');
+
+  if (preview) { preview.src = src; preview.className = 'upload-preview visible'; }
+  if (icon) icon.style.display = 'none';
+  if (text) { text.textContent = '点击重新选择图片'; text.style.fontSize = '0.78rem'; }
+  if (hint) hint.style.display = 'none';
+  if (area) area.classList.add('has-image');
+}
+
+function resetUploadArea() {
+  var preview = document.getElementById('uploadPreview');
+  var icon = document.getElementById('uploadIcon');
+  var text = document.getElementById('uploadText');
+  var hint = document.querySelector('.upload-hint');
+  var area = document.getElementById('uploadArea');
+  var input = document.getElementById('imageInput');
+  var status = document.getElementById('ocrStatus');
+
+  if (preview) { preview.src = ''; preview.className = 'upload-preview'; }
+  if (icon) { icon.style.display = ''; icon.textContent = '📸'; }
+  if (text) { text.textContent = '点击或拖拽上传截图'; text.style.fontSize = ''; }
+  if (hint) hint.style.display = '';
+  if (area) area.classList.remove('has-image');
+  if (input) input.value = '';
+  if (status) { status.className = 'ocr-status'; status.innerHTML = ''; }
+}
+
+function runOCR(file) {
+  var statusEl = document.getElementById('ocrStatus');
+  if (!statusEl) return;
+
+  statusEl.className = 'ocr-status processing';
+  statusEl.innerHTML = '<span class="ocr-spinner">⏳</span> 正在识别图片中的文字，请稍候...';
+
+  Tesseract.recognize(file, 'chi_sim+eng', {
+    logger: function(m) {
+      if (m.status === 'recognizing text') {
+        var pct = Math.round(m.progress * 100);
+        statusEl.innerHTML = '<span class="ocr-spinner">⏳</span> 正在识别中... ' + pct + '%';
+      }
+    }
+  }).then(function(result) {
+    var text = result.data.text;
+    parseOCRResult(text);
+  }).catch(function(err) {
+    statusEl.className = 'ocr-status error';
+    statusEl.innerHTML = '❌ 识别失败：' + (err.message || '未知错误') + '<br><span style="font-size:0.75rem;opacity:0.7;">可手动填写表单或尝试更清晰的截图</span>';
+  });
+}
+
+function parseOCRResult(text) {
+  var statusEl = document.getElementById('ocrStatus');
+  if (!statusEl) return;
+
+  // Clean up OCR text
+  var clean = text.replace(/\s+/g, ' ').trim();
+
+  // Try to extract stock code (6 digits for A-shares, or common patterns)
+  var symbolMatch = clean.match(/(\d{6})/) || clean.match(/[A-Z]{2,5}/i);
+  var symbol = symbolMatch ? symbolMatch[1].toUpperCase() : null;
+
+  // Try to extract prices - look for numbers with decimals that look like stock prices
+  // Pattern: numbers like 12.34, 123.45, 1234.56 etc.
+  var prices = [];
+  var pricePattern = /\d{1,5}\.\d{2}/g;
+  var match;
+  while ((match = pricePattern.exec(clean)) !== null) {
+    var val = parseFloat(match[0]);
+    // Reasonable stock price range: 0.50 - 99999.99
+    if (val >= 0.5 && val <= 99999.99) {
+      prices.push(val);
+    }
+  }
+  // Remove duplicates and sort
+  prices = prices.sort(function(a,b){return a-b;}).filter(function(v,i,a){return a.indexOf(v)===i;});
+
+  var entryPrice = null;
+  var exitPrice = null;
+
+  if (prices.length > 0) {
+    // Heuristic: first price = buy price (entry), last different price = sell price (exit)
+    entryPrice = prices[0];
+    if (prices.length >= 2 && Math.abs(prices[prices.length-1] - prices[0]) > 0.01) {
+      exitPrice = prices[prices.length-1];
+    }
+  }
+
+  // Build result display
+  var html = '<div style="font-weight:600;margin-bottom:8px;">✅ 识别完成</div>';
+
+  if (symbol) {
+    html += '<div class="ocr-result-item"><span class="ocr-result-label">标的：</span><span class="ocr-result-value">' + symbol + '</span></div>';
+    // Auto-fill symbol field
+    var symInput = document.getElementById('fSymbol');
+    if (symInput) symInput.value = symbol;
+  } else {
+    html += '<div class="ocr-result-item"><span class="ocr-result-label">标的：</span><span class="ocr-result-value" style="color:var(--orange)">未识别到，请手动填写</span></div>';
+  }
+
+  if (entryPrice) {
+    html += '<div class="ocr-result-item"><span class="ocr-result-label">开仓价：</span><span class="ocr-result-value text-green">' + entryPrice.toFixed(2) + '</span></div>';
+    var entInput = document.getElementById('fEntry');
+    if (entInput) entInput.value = entryPrice.toFixed(2);
+  }
+
+  if (exitPrice) {
+    html += '<div class="ocr-result-item"><span class="ocr-result-label">平仓价：</span><span class="ocr-result-value">' + exitPrice.toFixed(2) + '</span></div>';
+    var extInput = document.getElementById('fExit');
+    if (extInput) extInput.value = exitPrice.toFixed(2);
+  }
+
+  if (prices.length === 0) {
+    html += '<div style="margin-top:6px;color:var(--orange);font-size:0.78rem;">未识别到价格数据，请检查截图清晰度后手动填写</div>';
+  } else if (prices.length > 2) {
+    html += '<div style="margin-top:6px;color:var(--text2);font-size:0.72rem;">识别到 ' + prices.length + ' 个价格值，已选取最可能的两个。如不正确请手动修改。</div>';
+  }
+
+  html += '<div style="margin-top:8px;color:var(--text2);font-size:0.72rem;">💡 请核对并补充仓位、逻辑等信息</div>';
+
+  statusEl.className = 'ocr-status done';
+  statusEl.innerHTML = html;
+}
+
+// Drag & drop support
+var uploadAreaEl = null;
+setTimeout(function() {
+  uploadAreaEl = document.getElementById('uploadArea');
+  if (uploadAreaEl) {
+    uploadAreaEl.addEventListener('dragover', function(e) { e.preventDefault(); e.stopPropagation(); this.classList.add('dragover'); });
+    uploadAreaEl.addEventListener('dragleave', function(e) { e.preventDefault(); this.classList.remove('dragover'); });
+    uploadAreaEl.addEventListener('drop', function(e) {
+      e.preventDefault(); this.classList.remove('dragover');
+      var files = e.dataTransfer.files;
+      if (files && files[0]) {
+        document.getElementById('imageInput').files = files;
+        handleImageUpload({ target: { files: files } });
+      }
+    });
+  }
+}, 500);
 
 // ===================== Trade Detail =====================
 function showTradeDetail(id) {
@@ -775,14 +1035,33 @@ function renderList(filter) {
 }
 function filterTrades(v) { renderList(v); }
 
+function rebuildFilterOptions() {
+  var select = document.getElementById('filterTag');
+  if (!select) return;
+  // Keep "全部" and "未平仓"
+  var currentVal = select.value;
+  var html = '<option value="">全部</option><option value="未平仓">未平仓</option>';
+  // Collect used tags
+  var usedTags = {};
+  data.trades.forEach(function(t) {
+    (t.tags || []).forEach(function(tag) { usedTags[tag] = true; });
+  });
+  getAllTags().forEach(function(t) {
+    if (usedTags[t]) html += '<option value="' + esc(t) + '">' + esc(t) + '</option>';
+  });
+  select.innerHTML = html;
+  select.value = currentVal;
+}
+
 // ===================== Analysis =====================
 function renderAnalysis() {
   var trades = data.trades;
   var closed = trades.filter(function(t) { return t.exit; });
 
   // Bar chart: win rate by tag
+  var allTags = getAllTags();
   var tagStats = {};
-  ALL_TAGS.forEach(function(t) { tagStats[t] = { total: 0, wins: 0 }; });
+  allTags.forEach(function(t) { tagStats[t] = { total: 0, wins: 0 }; });
   closed.forEach(function(t) {
     var won = calcPnLPercent(t) > 0;
     (t.tags || []).forEach(function(tag) {
@@ -792,8 +1071,9 @@ function renderAnalysis() {
     });
   });
 
-  var barColors = ['#3b82f6','#a78bfa','#22c55e','#f59e0b','#ef4444','#06b6d4','#f97316','#8b5cf6'];
-  var barHtml = ALL_TAGS.filter(function(t) { return tagStats[t].total > 0; }).map(function(t, i) {
+  var barColors = ['#3b82f6','#a78bfa','#22c55e','#f59e0b','#ef4444','#06b6d4','#f97316','#8b5cf6','#ec4899','#14b8a6'];
+  var activeTags = allTags.filter(function(t) { return tagStats[t].total > 0; });
+  var barHtml = activeTags.map(function(t, i) {
     var wr = tagStats[t].total ? Math.round(tagStats[t].wins / tagStats[t].total * 100) : 0;
     var height = Math.max(wr * 1.2 + 10, 18);
     return '<div class="bar" style="height:' + height + 'px;background:' + barColors[i % barColors.length] + ';" title="' + t + ': ' + wr + '%">' + wr + '%</div>';
@@ -840,8 +1120,9 @@ function generateAIAnalysis(trades) {
   var winRate = closed.length ? Math.round(wins / closed.length * 100) : 0;
 
   // Tag analysis
+  var allTags = getAllTags();
   var tagWins = {};
-  ALL_TAGS.forEach(function(t) { tagWins[t] = { w: 0, t: 0 }; });
+  allTags.forEach(function(t) { tagWins[t] = { w: 0, t: 0 }; });
   closed.forEach(function(t) {
     var won = calcPnLPercent(t) > 0;
     (t.tags || []).forEach(function(tag) {
@@ -877,6 +1158,64 @@ function generateAIAnalysis(trades) {
   return { summary: summary, attribution: attr };
 }
 
+// ===================== Custom Tags =====================
+function renderTagsManager() {
+  var el = document.getElementById('tagsManager');
+  if (!el) return;
+
+  var defaultsHtml = DEFAULT_TAGS.map(function(t) {
+    return '<div class="tag-mgr-item">'
+      + '<span class="tag-mgr-name" style="color:var(--accent2);">📌 ' + esc(t) + '</span>'
+      + '<span class="badge badge-blue">系统内置</span>'
+      + '</div>';
+  }).join('');
+
+  var customHtml = '';
+  if (data.customTags.length === 0) {
+    customHtml = '<div class="text-dim" style="padding:12px;text-align:center;font-size:0.8rem;">还没有自定义标签，点上方按钮添加</div>';
+  } else {
+    customHtml = data.customTags.map(function(t) {
+      return '<div class="tag-mgr-item">'
+        + '<span class="tag-mgr-name"># ' + esc(t) + '</span>'
+        + '<span class="tag-badge-custom">自定义</span>'
+        + '<button class="btn btn-danger btn-sm" style="width:auto;padding:4px 10px;font-size:0.72rem;" onclick="deleteCustomTag(\'' + escapeJS(t) + '\')">删除</button>'
+        + '</div>';
+    }).join('');
+  }
+
+  el.innerHTML = defaultsHtml + customHtml;
+}
+
+function showTagModal() {
+  var modal = document.getElementById('tagModal');
+  if (modal) modal.classList.add('active');
+}
+function addCustomTag() {
+  var input = document.getElementById('newTagName');
+  if (!input) return;
+  var name = input.value.trim();
+  if (!name) return alert('请填写标签名称');
+  if (name.length > 10) return alert('标签名不能超过10个字');
+  if (DEFAULT_TAGS.indexOf(name) >= 0) return alert('该标签已存在（系统内置）');
+  if ((data.customTags || []).indexOf(name) >= 0) return alert('该自定义标签已存在');
+
+  if (!data.customTags) data.customTags = [];
+  data.customTags.push(name);
+  saveData(data);
+  closeModal('tagModal');
+  renderTagsManager();
+  input.value = '';
+  // Rebuild filter options too
+  rebuildFilterOptions();
+}
+function deleteCustomTag(name) {
+  if (!confirm('确定删除标签「' + name + '」？已使用此标签的交易不受影响。')) return;
+  data.customTags = (data.customTags || []).filter(function(t) { return t !== name; });
+  saveData(data);
+  renderTagsManager();
+  rebuildFilterOptions();
+}
+
 // ===================== Rules =====================
 function renderRules() {
   var container = document.getElementById('rulesList');
@@ -887,6 +1226,9 @@ function renderRules() {
       + '<button class="btn btn-danger btn-sm" style="width:auto;" onclick="deleteRule(' + r.id + ')">删除</button>'
       + '</div>';
   }).join('');
+
+  // Also render tags manager
+  renderTagsManager();
 }
 function showRuleModal() {
   var modal = document.getElementById('ruleModal');
@@ -924,9 +1266,13 @@ function esc(s) {
   if (!s) return '';
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
+function escapeJS(s) {
+  return s.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n').replace(/\r/g, '');
+}
 
 // ===================== Init =====================
 renderHome();
+rebuildFilterOptions();
 </script>
 </body>
 </html>
